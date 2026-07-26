@@ -168,12 +168,21 @@ if question := st.chat_input("Ask something about your documents..."):
                 model="gemini-2.5-flash"
             )
 
-            system_prompt = (
-                "You are a helpful assistant answering questions "
-                "based on the provided documents."
-                "If the answer is not in the documents say you don't know."
-                "\n\nContext:{context}"
-            )
+            system_prompt = """
+You are an AI assistant.
+
+Answer ONLY using the uploaded PDF documents.
+
+If the answer is not available in the documents, reply exactly:
+
+"I couldn't find this information in the uploaded PDF."
+
+Do not guess.
+Do not make up information.
+
+Context:
+{context}
+"""
 
             prompt = ChatPromptTemplate.from_messages(
                 [
@@ -183,12 +192,18 @@ if question := st.chat_input("Ask something about your documents..."):
             )
 
             qa_chain = create_stuff_documents_chain(llm, prompt)
-
             rag_chain = create_retrieval_chain(retriever, qa_chain)
 
-            response = rag_chain.invoke({"input": question})
+            try:
+                response = rag_chain.invoke({"input": question})
+                answer = response.get("answer", "").strip()
 
-            answer = response["answer"]
+                if not answer:
+                    answer = "❌ I couldn't find this information in the uploaded PDF."
+
+            except Exception as e:
+                print(e)
+                answer = "❌ I couldn't find this information in the uploaded PDF."
 
             st.markdown(
                 f'<div class="chat-ai">🤖 {answer}</div>',
@@ -196,5 +211,8 @@ if question := st.chat_input("Ask something about your documents..."):
             )
 
             st.session_state.messages.append(
-                {"role": "assistant", "content": answer}
+                {
+                    "role": "assistant",
+                    "content": answer
+                }
             )
